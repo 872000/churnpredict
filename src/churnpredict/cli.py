@@ -71,13 +71,25 @@ def cmd_train(args: argparse.Namespace) -> int:
 
 
 def cmd_score(args: argparse.Namespace) -> int:
-    bundle = load_model(args.model_path)
+    try:
+        bundle = load_model(args.model_path)
+    except FileNotFoundError:
+        print(f"Error: model file not found: {args.model_path}", file=sys.stderr)
+        return 2
     pipeline = bundle["pipeline"]
 
     if args.csv:
-        df = pd.read_csv(args.csv)
+        try:
+            df = pd.read_csv(args.csv)
+        except FileNotFoundError:
+            print(f"Error: CSV file not found: {args.csv}", file=sys.stderr)
+            return 2
     else:
-        records = _resolve_json_input(args.json)
+        try:
+            records = _resolve_json_input(args.json)
+        except json.JSONDecodeError as exc:
+            print(f"Error: invalid JSON input: {exc}", file=sys.stderr)
+            return 2
         df = pd.DataFrame(records)
 
     missing = [c for c in FEATURE_COLUMNS if c not in df.columns]

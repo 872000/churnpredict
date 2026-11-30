@@ -134,3 +134,25 @@ def test_cli_score_accepts_long_json_string(tmp_path, capsys):
     rc = main(["score", "--model-path", str(model_path), "--json", json.dumps(customer)])
     assert rc == 0
     assert "churn_probability" in capsys.readouterr().out
+
+
+def test_cli_score_reports_bad_input_cleanly(tmp_path, capsys):
+    """`score` returns exit code 2 with a clear error, not a traceback."""
+    from churnpredict.cli import main
+
+    # Missing model file.
+    rc = main(["score", "--model-path", str(tmp_path / "missing.joblib"), "--json", "{}"])
+    assert rc == 2
+    assert "model file not found" in capsys.readouterr().err
+
+    # Invalid JSON (the model loads fine; parsing must fail cleanly).
+    model_path = tmp_path / "model.joblib"
+    save_model({"pipeline": None, "model_name": "unused"}, model_path)
+    rc = main(["score", "--model-path", str(model_path), "--json", "{not json"])
+    assert rc == 2
+    assert "invalid JSON" in capsys.readouterr().err
+
+    # Missing CSV file.
+    rc = main(["score", "--model-path", str(model_path), "--csv", str(tmp_path / "missing.csv")])
+    assert rc == 2
+    assert "CSV file not found" in capsys.readouterr().err
